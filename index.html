@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Play UNO Game</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;800&display=swap">
+<style>
+/* Layout: sticky top bar; front screen (hero + rules) swaps with a table view (bots on top, piles in the middle, your hand at the bottom). */
+:root {
+  --bg: #eef1f8;
+  --surface: #ffffff;
+  --fg: #151826;
+  --muted: #5a607a;
+  --line: #d5dbea;
+  --accent: #4b32e8;
+  --accent-fg: #ffffff;
+  --table: #dbe5f6;
+  --c-red: #d92b3a;
+  --c-yellow: #f3b81a;
+  --c-green: #25963f;
+  --c-blue: #1d68cf;
+  --ink: #1b1b26;
+  --font-display: "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --cw: 76px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d111d; --surface: #171c2e; --fg: #eef0fa; --muted: #9aa2c0; --line: #2a3250;
+    --accent: #8f7cff; --accent-fg: #0d111d; --table: #121a30; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d111d; --surface: #171c2e; --fg: #eef0fa; --muted: #9aa2c0; --line: #2a3250;
+  --accent: #8f7cff; --accent-fg: #0d111d; --table: #121a30; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+
+/* top bar */
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 14px; flex-wrap: wrap; }
+.brand { background: none; border: 0; padding: 0; font-family: var(--font-display); font-size: 1.5rem; letter-spacing: .02em; }
+.seg { display: inline-flex; border: 2px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
+.seg button { border: 0; background: none; border-radius: 999px; padding: 6px 14px; font-weight: 800; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+
+/* cards */
+.card {
+  --cc: var(--ink);
+  width: var(--cw); height: calc(var(--cw) * 1.5); flex: 0 0 auto;
+  border-radius: 10px; border: 3px solid #fff; position: relative;
+  display: grid; place-items: center; color: #fff; padding: 0;
+  font-family: var(--font-display); box-shadow: 0 3px 10px rgba(10, 12, 30, .28);
+  background: var(--ink);
+}
+.card.red { background: var(--c-red); --cc: var(--c-red); }
+.card.yellow { background: var(--c-yellow); --cc: #c98f00; }
+.card.green { background: var(--c-green); --cc: var(--c-green); }
+.card.blue { background: var(--c-blue); --cc: var(--c-blue); }
+.card.wild { background: conic-gradient(from 45deg, var(--c-red) 0 25%, var(--c-blue) 0 50%, var(--c-green) 0 75%, var(--c-yellow) 0); --cc: var(--ink); }
+.card .face { width: 74%; height: 60%; border-radius: 50%; background: #fff; color: var(--cc); display: grid; place-items: center; transform: rotate(-22deg); font-size: calc(var(--cw) * .36); line-height: 1; }
+.card .face b { font-weight: 400; transform: rotate(22deg); }
+.card .tl, .card .br { position: absolute; font-size: calc(var(--cw) * .2); line-height: 1; }
+.card .tl { top: 5px; left: 6px; }
+.card .br { bottom: 5px; right: 6px; transform: rotate(180deg); }
+.card.yellow .tl, .card.yellow .br { color: #2a2000; }
+.card.back { background: #1d2038; }
+.card.back::after { content: ""; width: 70%; height: 52%; border-radius: 50%; background: var(--accent); transform: rotate(-22deg); }
+.card.sm { --cw: 34px; border-width: 2px; border-radius: 6px; }
+
+/* front screen */
+.hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding-block: 28px 40px; }
+.hero h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.8rem, 9vw, 5.5rem); line-height: .98; margin: 0 0 16px; text-wrap: balance; }
+.hero p { color: var(--muted); font-size: 1.1rem; max-width: 46ch; margin: 0 0 24px; }
+.btn { border: 0; border-radius: 14px; padding: 14px 28px; font-weight: 800; font-size: 1.1rem; background: var(--accent); color: var(--accent-fg); }
+.btn.ghost { background: transparent; color: var(--fg); border: 2px solid var(--line); }
+.btn:active { transform: translateY(1px); }
+.fan { position: relative; height: 270px; min-width: 0; }
+.fan .card { position: absolute; left: 50%; top: 30px; --cw: 92px; transform-origin: 50% 150%; }
+section.rules { padding-block: 24px 8px; }
+section.rules h2 { font-family: var(--font-display); font-weight: 400; font-size: 2rem; margin: 0 0 16px; }
+.rgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.rgrid > div { display: flex; gap: 14px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
+.rgrid .card { --cw: 44px; border-width: 2px; }
+.rgrid h3 { margin: 0; font-size: 1rem; }
+.rgrid p { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
+.how { margin: 22px 0 0; padding-left: 1.2em; color: var(--muted); max-width: 70ch; }
+footer { margin-top: 36px; color: var(--muted); font-size: .85rem; max-width: 70ch; }
+
+/* table */
+.table { background: var(--table); border: 1px solid var(--line); border-radius: 24px; padding: 14px; display: grid; gap: 14px; }
+.opps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.opp { background: var(--surface); border: 2px solid transparent; border-radius: 14px; padding: 8px 10px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.opp.active { border-color: var(--accent); }
+.opp .nm { font-weight: 800; }
+.opp .ct { color: var(--muted); font-size: .9rem; }
+.mid { display: flex; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap; padding-block: 6px; }
+.pile { display: grid; justify-items: center; gap: 6px; font-weight: 800; font-size: .85rem; color: var(--muted); }
+button.drawpile { background: none; border: 0; padding: 0; border-radius: 12px; }
+button.drawpile:disabled { opacity: .6; cursor: default; }
+.colorchip { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 2px solid var(--fg); }
+.status { text-align: center; min-height: 3em; font-weight: 600; padding-inline: 8px; }
+.me { display: grid; gap: 6px; }
+.me.active .hl { color: var(--accent); }
+.hl { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 800; flex-wrap: wrap; }
+.hand { display: flex; gap: 6px; overflow-x: auto; padding: 18px 6px 10px; justify-content: safe center; }
+.hand .card { transition: transform .12s; }
+.hand .card.playable { transform: translateY(-10px); cursor: pointer; }
+.hand .card.playable:hover { transform: translateY(-16px); }
+.hand .card.dim { opacity: .5; }
+.actions { display: flex; gap: 10px; justify-content: center; min-height: 44px; }
+.actions .btn { padding: 10px 22px; font-size: 1rem; }
+
+/* overlays */
+.overlay { position: fixed; inset: 0; background: rgba(8, 10, 22, .6); display: grid; place-items: center; padding: 16px; z-index: 20; }
+.dialog { background: var(--surface); color: var(--fg); border-radius: 20px; padding: 24px; max-width: 380px; width: 100%; text-align: center; border: 1px solid var(--line); }
+.dialog h2 { font-family: var(--font-display); font-weight: 400; font-size: 2rem; margin: 0 0 8px; }
+.dialog p { margin: 0 0 16px; color: var(--muted); }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pick button { height: 64px; border-radius: 14px; border: 3px solid #fff; color: #fff; font-weight: 800; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.pick .red { background: var(--c-red); } .pick .yellow { background: var(--c-yellow); color: #2a2000; }
+.pick .green { background: var(--c-green); } .pick .blue { background: var(--c-blue); }
+.endbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+@media (max-width: 720px) {
+  .hero { grid-template-columns: 1fr; }
+  .fan { height: 230px; }
+}
+@media (max-width: 520px) {
+  :root { --cw: 58px; }
+  .opp { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .table { padding: 10px; border-radius: 18px; }
+  .mid { gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .hand .card { transition: none; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <button class="brand" id="homeBtn" type="button">UNO Table</button>
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" id="themeLight" aria-pressed="false">Light</button>
+      <button type="button" id="themeDark" aria-pressed="false">Dark</button>
+    </div>
+  </header>
+
+  <main id="front">
+    <div class="hero">
+      <div>
+        <h1>Play UNO Game</h1>
+        <p>You against three computer players. Match the color or the number, use action cards to slow everyone down, and be the first to empty your hand.</p>
+        <button class="btn" id="playBtn" type="button">Play now</button>
+        <a href="#rules" class="btn ghost" style="text-decoration:none;display:inline-block;margin-left:8px">How it works</a>
+      </div>
+      <div class="fan" id="fan" aria-hidden="true"></div>
+    </div>
+
+    <section class="rules" id="rules">
+      <h2>Cards in this game</h2>
+      <div class="rgrid" id="rgrid"></div>
+      <ol class="how">
+        <li>Everyone starts with 7 cards. Play a card that matches the top card by color or by number or symbol.</li>
+        <li>No match? Draw one card. If it fits, you can play it or pass.</li>
+        <li>When a player is down to one card, the game announces UNO.</li>
+        <li>The first player to play their last card wins the round.</li>
+      </ol>
+    </section>
+    <footer>A fan-made card game for fun. It is not affiliated with or endorsed by the makers of the original UNO. House rule: Wild +4 can be played at any time.</footer>
+  </main>
+
+  <main id="game" hidden>
+    <div class="table">
+      <div class="opps" id="opps"></div>
+      <div class="mid">
+        <div class="pile"><button class="drawpile" id="drawPile" type="button" aria-label="Draw a card"></button><span id="pileCount"></span></div>
+        <div class="pile"><div id="discard"></div><span class="colorchip"><i class="dot" id="curDot"></i><span id="curColor"></span></span></div>
+        <div class="pile" id="dirInfo"></div>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <div class="me" id="me">
+        <div class="hl"><span>Your hand</span><span id="myCount"></span></div>
+        <div class="hand" id="hand"></div>
+        <div class="actions"><button class="btn ghost" id="passBtn" type="button" hidden>Pass turn</button></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="picker" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Choose a color">
+    <h2>Choose a color</h2>
+    <p>The next card must match it.</p>
+    <div class="pick">
+      <button class="red" data-c="red" type="button">Red</button>
+      <button class="yellow" data-c="yellow" type="button">Yellow</button>
+      <button class="green" data-c="green" type="button">Green</button>
+      <button class="blue" data-c="blue" type="button">Blue</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="endDlg" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <div class="endbtns">
+      <button class="btn" id="againBtn" type="button">Play again</button>
+      <button class="btn ghost" id="toHomeBtn" type="button">Home</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var COL = ['red', 'yellow', 'green', 'blue'];
+  var SYM = { skip: '⊘', rev: '⇄', d2: '+2', wild: 'W', w4: '+4' };
+  var NAMES = ['You', 'Maya', 'Arjun', 'Zoya'];
+  var G = null;
+
+  /* theme */
+  function effectiveTheme() {
+    return document.documentElement.getAttribute('data-theme') ||
+      (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  }
+  function reflectTheme() {
+    var t = effectiveTheme();
+    $('#themeLight').setAttribute('aria-pressed', String(t === 'light'));
+    $('#themeDark').setAttribute('aria-pressed', String(t === 'dark'));
+  }
+  function setTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('uno-theme', t); } catch (e) {}
+    reflectTheme();
+  }
+  try { var saved = localStorage.getItem('uno-theme'); if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved); } catch (e) {}
+  reflectTheme();
+  $('#themeLight').onclick = function () { setTheme('light'); };
+  $('#themeDark').onclick = function () { setTheme('dark'); };
+
+  /* card helpers */
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function makeDeck() {
+    var d = [], id = 0;
+    COL.forEach(function (c) {
+      d.push({ c: c, v: '0', id: id++ });
+      ['1','2','3','4','5','6','7','8','9','skip','rev','d2'].forEach(function (v) { d.push({ c: c, v: v, id: id++ }); d.push({ c: c, v: v, id: id++ }); });
+    });
+    for (var i = 0; i < 4; i++) { d.push({ c: 'wild', v: 'wild', id: id++ }); d.push({ c: 'wild', v: 'w4', id: id++ }); }
+    return shuffle(d);
+  }
+  function sym(v) { return SYM[v] || v; }
+  function label(c) { return c.c === 'wild' ? (c.v === 'w4' ? 'Wild +4' : 'Wild') : c.c + ' ' + (c.v === 'skip' ? 'Skip' : c.v === 'rev' ? 'Reverse' : c.v === 'd2' ? '+2' : c.v); }
+  function cardEl(c, tag) {
+    var el = document.createElement(tag || 'div');
+    el.className = 'card ' + c.c;
+    el.innerHTML = '<span class="tl">' + sym(c.v) + '</span><span class="face"><b>' + sym(c.v) + '</b></span><span class="br">' + sym(c.v) + '</span>';
+    return el;
+  }
+  function backEl(cls) { var el = document.createElement('div'); el.className = 'card back ' + (cls || ''); return el; }
+
+  /* front screen decoration */
+  (function () {
+    var fan = $('#fan');
+    var sample = [{ c: 'red', v: '7' }, { c: 'yellow', v: 'skip' }, { c: 'wild', v: 'w4' }, { c: 'green', v: 'd2' }, { c: 'blue', v: 'rev' }];
+    sample.forEach(function (c, i) {
+      var el = cardEl(c);
+      el.style.transform = 'translateX(-50%) rotate(' + ((i - 2) * 16) + 'deg)';
+      el.style.zIndex = i;
+      fan.appendChild(el);
+    });
+    var items = [
+      [{ c: 'blue', v: '5' }, 'Number cards', 'Match the color or the number on the top card.'],
+      [{ c: 'yellow', v: 'skip' }, 'Skip', 'The next player loses their turn.'],
+      [{ c: 'green', v: 'rev' }, 'Reverse', 'Play goes the other way around the table.'],
+      [{ c: 'red', v: 'd2' }, 'Draw Two', 'The next player draws 2 cards and is skipped.'],
+      [{ c: 'wild', v: 'wild' }, 'Wild', 'Play it any time and choose the next color.'],
+      [{ c: 'wild', v: 'w4' }, 'Wild Draw Four', 'Choose a color. The next player draws 4 and is skipped.']
+    ];
+    var g = $('#rgrid');
+    items.forEach(function (it) {
+      var d = document.createElement('div');
+      d.appendChild(cardEl(it[0]));
+      var t = document.createElement('div');
+      t.innerHTML = '<h3>' + it[1] + '</h3><p>' + it[2] + '</p>';
+      d.appendChild(t);
+      g.appendChild(d);
+    });
+  })();
+
+  /* game core */
+  function top() { return G.disc[G.disc.length - 1]; }
+  function canPlay(c) { return c.c === 'wild' || c.c === G.color || c.v === top().v; }
+  function nextIdx(i, s) { return (((i + G.dir * (s || 1)) % 4) + 4) % 4; }
+  function drawCards(p, n) {
+    for (var k = 0; k < n; k++) {
+      if (!G.pile.length) {
+        var t = G.disc.pop();
+        G.pile = shuffle(G.disc);
+        G.disc = [t];
+        if (!G.pile.length) break;
+      }
+      G.hands[p].push(G.pile.pop());
+    }
+  }
+  function sortHand() {
+    var order = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
+    G.hands[0].sort(function (a, b) { return order[a.c] - order[b.c] || a.v.localeCompare(b.v); });
+  }
+  function newGame() {
+    var pile = makeDeck(), hands = [[], [], [], []], start = null;
+    for (var r = 0; r < 7; r++) for (var p = 0; p < 4; p++) hands[p].push(pile.pop());
+    while (!start) { var s = pile.pop(); if (/^\d$/.test(s.v)) start = s; else pile.unshift(s); }
+    G = { pile: pile, hands: hands, disc: [start], color: start.c, dir: 1, cur: 0, drawnId: null, busy: false, over: false, pending: null, last: '' };
+    sortHand();
+    $('#endDlg').hidden = true;
+    $('#picker').hidden = true;
+    say('Dealt 7 cards each. Your turn.');
+    render();
+  }
+  function say(msg) { G.last = msg; $('#status').textContent = msg; }
+
+  function play(p, id, chosen, pre) {
+    var h = G.hands[p];
+    var idx = h.findIndex(function (c) { return c.id === id; });
+    var card = h.splice(idx, 1)[0];
+    G.disc.push(card);
+    G.color = card.c === 'wild' ? chosen : card.c;
+    G.drawnId = null;
+    var msg = (pre || '') + NAMES[p] + (p === 0 ? ' play ' : ' plays ') + label(card) + (card.c === 'wild' ? ' and ' + (p === 0 ? 'choose ' : 'chooses ') + G.color : '') + '.';
+    if (h.length === 0) { G.over = true; say(msg); render(); showEnd(p); return; }
+    if (h.length === 1) msg += ' ' + (p === 0 ? 'You say' : NAMES[p] + ' says') + ' UNO!';
+    var n = nextIdx(p);
+    if (card.v === 'skip') { msg += ' ' + NAMES[n] + (n === 0 ? ' are' : ' is') + ' skipped.'; n = nextIdx(n); }
+    else if (card.v === 'rev') { G.dir *= -1; n = nextIdx(p); msg += ' Direction reversed.'; }
+    else if (card.v === 'd2') { drawCards(n, 2); msg += ' ' + NAMES[n] + (n === 0 ? ' draw 2 and are' : ' draws 2 and is') + ' skipped.'; n = nextIdx(n); }
+    else if (card.v === 'w4') { drawCards(n, 4); msg += ' ' + NAMES[n] + (n === 0 ? ' draw 4 and are' : ' draws 4 and is') + ' skipped.'; n = nextIdx(n); }
+    if (n === 0 || p === 0) sortHand();
+    G.cur = n;
+    say(msg);
+    schedule();
+  }
+  function schedule() {
+    render();
+    if (G.over) return;
+    if (G.cur === 0) { G.busy = false; $('#status').textContent = G.last + ' Your turn.'; return; }
+    G.busy = true;
+    var game = G;
+    setTimeout(function () { if (G === game) botTurn(); }, 1100);
+  }
+  function bestColor(h) {
+    var cnt = { red: 0, yellow: 0, green: 0, blue: 0 };
+    h.forEach(function (c) { if (c.c !== 'wild') cnt[c.c]++; });
+    var best = COL[Math.floor(Math.random() * 4)], m = 0;
+    COL.forEach(function (c) { if (cnt[c] > m) { m = cnt[c]; best = c; } });
+    return best;
+  }
+  function botPick(h) {
+    var opts = h.filter(canPlay);
+    if (!opts.length) return null;
+    var plain = opts.filter(function (c) { return c.c !== 'wild'; });
+    if (plain.length) {
+      var act = plain.filter(function (c) { return !/^\d$/.test(c.v); });
+      if (act.length && Math.random() < 0.6) return act[Math.floor(Math.random() * act.length)];
+      return plain[Math.floor(Math.random() * plain.length)];
+    }
+    var w = opts.filter(function (c) { return c.v === 'wild'; });
+    return w.length ? w[0] : opts[0];
+  }
+  function botTurn() {
+    if (G.over) return;
+    var p = G.cur, h = G.hands[p], pre = '';
+    var pick = botPick(h);
+    if (!pick) {
+      drawCards(p, 1);
+      var c = h[h.length - 1];
+      if (c && canPlay(c)) { pick = c; pre = NAMES[p] + ' drew a card. '; }
+      else {
+        G.cur = nextIdx(p);
+        say(NAMES[p] + ' drew a card and passed.');
+        schedule();
+        return;
+      }
+    }
+    var rest = h.filter(function (c) { return c.id !== pick.id; });
+    play(p, pick.id, pick.c === 'wild' ? bestColor(rest) : null, pre);
+  }
+
+  /* human actions */
+  function humanTurn() { return G && G.cur === 0 && !G.busy && !G.over && G.pending === null; }
+  function canHumanPlay(c) { return humanTurn() && canPlay(c) && (G.drawnId === null || G.drawnId === c.id); }
+  function onHandClick(e) {
+    var el = e.target.closest('.card'); if (!el) return;
+    var id = +el.dataset.id;
+    var c = G && G.hands[0].find(function (x) { return x.id === id; });
+    if (!c || !humanTurn()) return;
+    if (!canHumanPlay(c)) {
+      say(G.drawnId !== null ? 'You can only play the card you just drew, or pass.' : 'That card does not match ' + G.color + ' or ' + top().v + '.');
+      return;
+    }
+    if (c.c === 'wild') { G.pending = id; $('#picker').hidden = false; return; }
+    play(0, id, null);
+  }
+  $('#hand').addEventListener('click', onHandClick);
+  $('#picker').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-c]'); if (!b || G.pending === null) return;
+    var id = G.pending; G.pending = null; $('#picker').hidden = true;
+    play(0, id, b.dataset.c);
+  });
+  $('#drawPile').onclick = function () {
+    if (!humanTurn() || G.drawnId !== null) return;
+    drawCards(0, 1);
+    var c = G.hands[0][G.hands[0].length - 1];
+    if (c && canPlay(c)) { G.drawnId = c.id; say('You drew ' + label(c) + '. Play it or pass.'); render(); }
+    else { G.cur = nextIdx(0); say('You drew ' + (c ? label(c) : 'nothing') + '. No match, so your turn ends.'); sortHand(); schedule(); }
+  };
+  $('#passBtn').onclick = function () {
+    if (!humanTurn() || G.drawnId === null) return;
+    G.drawnId = null; G.cur = nextIdx(0); sortHand(); say('You passed.'); schedule();
+  };
+
+  /* render */
+  function render() {
+    var opps = $('#opps'); opps.innerHTML = '';
+    for (var p = 1; p < 4; p++) {
+      var d = document.createElement('div');
+      d.className = 'opp' + (G.cur === p && !G.over ? ' active' : '');
+      d.appendChild(backEl('sm'));
+      var t = document.createElement('div');
+      t.innerHTML = '<div class="nm">' + NAMES[p] + '</div><div class="ct">' + G.hands[p].length + ' card' + (G.hands[p].length === 1 ? '' : 's') + (G.hands[p].length === 1 ? ' · UNO!' : '') + '</div>';
+      d.appendChild(t);
+      opps.appendChild(d);
+    }
+    var dp = $('#drawPile'); dp.innerHTML = ''; dp.appendChild(backEl());
+    dp.disabled = !(humanTurn() && G.drawnId === null);
+    $('#pileCount').textContent = G.pile.length + ' in deck';
+    var dc = $('#discard'); dc.innerHTML = ''; dc.appendChild(cardEl(top()));
+    $('#curDot').style.background = 'var(--c-' + G.color + ')';
+    $('#curColor').textContent = 'Color: ' + G.color;
+    $('#dirInfo').textContent = G.dir === 1 ? 'Direction ↻' : 'Direction ↺';
+    var hand = $('#hand'); hand.innerHTML = '';
+    G.hands[0].forEach(function (c) {
+      var el = cardEl(c, 'button');
+      el.dataset.id = c.id;
+      el.setAttribute('aria-label', label(c));
+      var ok = canHumanPlay(c);
+      el.className += ok ? ' playable' : (humanTurn() ? ' dim' : '');
+      hand.appendChild(el);
+    });
+    $('#myCount').textContent = G.hands[0].length + ' card' + (G.hands[0].length === 1 ? '' : 's');
+    $('#me').className = 'me' + (G.cur === 0 && !G.over ? ' active' : '');
+    $('#passBtn').hidden = !(humanTurn() && G.drawnId !== null);
+  }
+  function showEnd(p) {
+    $('#endTitle').textContent = p === 0 ? 'You win!' : NAMES[p] + ' wins';
+    var left = [1, 2, 3, 0].filter(function (i) { return i !== p; }).map(function (i) { return NAMES[i] + ': ' + G.hands[i].length; }).join(', ');
+    $('#endText').textContent = (p === 0 ? 'You played your last card. ' : NAMES[p] + ' played the last card. ') + 'Cards left: ' + left + '.';
+    $('#endDlg').hidden = false;
+    $('#againBtn').focus();
+  }
+
+  /* navigation */
+  function showGame() { $('#front').hidden = true; $('#game').hidden = false; window.scrollTo(0, 0); newGame(); }
+  function showHome() { $('#game').hidden = true; $('#front').hidden = false; $('#endDlg').hidden = true; $('#picker').hidden = true; if (G) G.over = true; window.scrollTo(0, 0); }
+  $('#playBtn').onclick = showGame;
+  $('#againBtn').onclick = newGame;
+  $('#toHomeBtn').onclick = showHome;
+  $('#homeBtn').onclick = showHome;
+})();
+</script>
+
+</body>
+</html>
